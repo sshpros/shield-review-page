@@ -8,7 +8,7 @@
 // their text, and lands them in Google's review box in one tap. The tip
 // moved to the thank-you screen, after the Google step.
 export default async function handler(req, res) {
-  const { token, tech, customer, google, photo, job_id, notip } = req.query;
+  const { token, tech, customer, google, photo, job_id, notip, owner } = req.query;
   const SUPABASE_URL = process.env.SUPABASE_URL;
   const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY;
 
@@ -44,7 +44,10 @@ export default async function handler(req, res) {
   const priorTip = Number(reviewData?.tip_amount || 0);
   // Office-sent requests skip the tip ask (Kyle 2026-11-13): the row says so,
   // or notip=1 for the app's Preview (no row yet).
-  const tipsOn = reviewData?.tip_enabled === false || notip === "1" ? false : true;
+  // owner=1: the visit was the owner's own (Kyle 2026-12-04) — no $20 bonus
+  // and no tip; the copy says a Google review means more to him instead.
+  const ownerMode = owner === "1";
+  const tipsOn = ownerMode || reviewData?.tip_enabled === false || notip === "1" ? false : true;
   const priorRating = Number(reviewData?.review_rating || 0);
   const priorFeedback = reviewData?.review_feedback || "";
   const googleDone = reviewData?.google_review_confirmed || false;
@@ -262,6 +265,8 @@ textarea.tall { min-height:200px; }
         : `Post it on Google too &mdash; we'll copy your review`}</a></div>
       <div class="helper">${googleDone
         ? `Didn't get to finish? Pick up where you left off &mdash; already posted? You're all set.`
+        : ownerMode
+        ? `${techFirst} is the owner, so no bonus here &mdash; but he'll appreciate a Google review even more.`
         : `Your Google review earns ${techFirst} a <strong>$20 bonus</strong> from us.`}</div>` : ``}
     </div>
     ${priorTip > 0 || !tipsOn || (priorRating >= 1 && priorRating <= 3) ? `` : `
@@ -336,7 +341,9 @@ textarea.tall { min-height:200px; }
       })()}</div>
       <div class="bonus-banner">
         <span class="b-icon">&#11088;</span>
-        <span>We pay ${techFirst} a <strong>$20 bonus</strong> for every 5-star review left on Google &mdash; your review goes straight to ${techFirst === "Your" ? "them" : techFirst}.</span>
+        <span>${ownerMode
+          ? `We usually give our technicians a $20 bonus for every 5-star Google review. ${techFirst} is the owner, so he won't get one &mdash; but he'll appreciate your Google review even more.`
+          : `We pay ${techFirst} a <strong>$20 bonus</strong> for every 5-star review left on Google &mdash; your review goes straight to ${techFirst === "Your" ? "them" : techFirst}.`}</span>
       </div>
       <div class="glow-wrap"><a class="google-btn" id="googleBtn">Finish on Google &mdash; we'll copy your review</a></div>
       <div class="helper">One tap: your text is copied and Google opens &mdash; paste, tap your stars, done.</div>
@@ -584,7 +591,9 @@ textarea.tall { min-height:200px; }
     if (again && wentToGoogle) again.style.display = "block";
     var sub = document.getElementById("thanksSub");
     if (sub) sub.textContent = wentToGoogle
-      ? "Your Google review earns " + ${JSON.stringify(techFirst)} + " a $20 bonus from us. Thank you!"
+      ? ${ownerMode
+        ? `"Thank you! A Google review means a lot to " + ${JSON.stringify(techFirst)} + "."`
+        : `"Your Google review earns " + ${JSON.stringify(techFirst)} + " a $20 bonus from us. Thank you!"`}
       : "Your review means a lot to our small team.";
   }
 
